@@ -1,0 +1,14 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Java Compiled Binaries
+bin/
+*.class
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+*.log

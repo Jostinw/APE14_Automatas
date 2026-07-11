@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compilador Híbrido de Conversión de Unidades - Ape12automatas</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-scale-balanced logo-icon"></i>
+                <div class="logo-text">
+                    <h1>Compilador de Conversión de Unidades</h1>
+                    <span>Léxico (AFD+LLM) &bull; Sintáctico (LLM) &bull; Semántico (LLM)</span>
+                </div>
+            </div>
+            <div class="header-status">
+                <span class="status-badge connected">
+                    <span class="pulse-dot"></span>
+                    Ollama: Activo (llama3.2:1b)
+                </span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Content -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Panel: Input and Config -->
+            <section class="panel input-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-terminal"></i> Código de Entrada</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="input-group">
+                        <label for="text-input">Frase de conversión a analizar:</label>
+                        <textarea id="text-input" placeholder="Ej: convertir 100 grados centígrados a fahrenheit" rows="6"></textarea>
+                    </div>
+
+                    <!-- Suggestions -->
+                    <div class="suggestions">
+                        <span class="suggestions-title">Ejemplos académicos (Conversión):</span>
+                        <div class="suggestion-tags">
+                            <button class="tag-btn" data-text="convertir 100 grados centígrados a fahrenheit">1. Válido (Temperatura)</button>
+                            <button class="tag-btn" data-text="convertir 50 kilogramos a libras">2. Válido (Masa)</button>
+                            <button class="tag-btn" data-text="convertir a fahrenheit">3. Error Sintáctico (Falta Valor)</button>
+                            <button class="tag-btn" data-text="convertir 100 grados centígrados a libras">4. Error de Tipos (Semántico)</button>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="action-bar">
+                        <button id="scan-btn" class="btn btn-primary">
+                            <i class="fa-solid fa-play"></i> Ejecutar Compilación
+                        </button>
+                        <button id="clear-btn" class="btn btn-secondary">
+                            <i class="fa-solid fa-trash-can"></i> Limpiar
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Architecture Visualizer (DFA vs LLM concurrency) -->
+            <section class="panel visualizer-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-network-wired"></i> Monitoreo de Hilos (Fase Léxica)</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="architecture-flow">
+                        <!-- DFA Track -->
+                        <div class="flow-track" id="dfa-track">
+                            <div class="track-info">
+                                <div class="track-title">
+                                    <span class="badge dfa-badge">Autómata (RegEx)</span>
+                                    <h3>Tokenización Formal (Valor)</h3>
+                                </div>
+                                <span class="track-status" id="dfa-status">Esperando...</span>
+                            </div>
+                            <div class="track-visual">
+                                <i class="fa-solid fa-bolt visual-icon"></i>
+                                <div class="thread-info">
+                                    <span class="thread-name">Hilo: Hilo Principal</span>
+                                    <span class="thread-time" id="dfa-time">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- LLM Track -->
+                        <div class="flow-track" id="llm-track">
+                            <div class="track-info">
+                                <div class="track-title">
+                                    <span class="badge llm-badge">Estrategia LLM (Ollama)</span>
+                                    <h3>Clasificación de Unidades</h3>
+                                </div>
+                                <span class="track-status" id="llm-status">Esperando...</span>
+                            </div>
+                            <div class="track-visual">
+                                <i class="fa-solid fa-brain visual-icon"></i>
+                                <div class="thread-info">
+                                    <span class="thread-name" id="llm-thread-label">Hilos: ThreadPoolExecutor</span>
+                                    <span class="thread-time" id="llm-time">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Left Panel: Results Table -->
+            <section class="panel results-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-list-check"></i> Tabla de Tokens Reconocidos</h2>
+                    <span class="token-count-badge" id="token-count">0 Tokens</span>
+                </div>
+                <div class="panel-body">
+                    <div class="table-container">
+                        <table class="tokens-table" id="tokens-table">
+                            <thead>
+                                <tr>
+                                    <th>Token</th>
+                                    <th>Lexema</th>
+                                    <th>Estrategia / Hilo Emisor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="empty-state">
+                                    <td colspan="3">
+                                        <div class="empty-message">
+                                            <i class="fa-solid fa-code"></i>
+                                            <p>Ingresa una frase y presiona "Ejecutar Compilación" para ver los resultados.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Right Panel: Analysis (Árbol y tiempos) -->
+            <section class="panel analysis-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-code-fork"></i> Árbol y Tiempos</h2>
+                </div>
+                <div class="panel-body analysis-body">
+                    <!-- Árbol Sintáctico -->
+                    <div class="analysis-section">
+                        <h3 class="analysis-subtitle">Árbol de Sintaxis Abstracta (AST)</h3>
+                        <div class="json-container">
+                            <pre id="ast-json">{}</pre>
+                        </div>
+                    </div>
+
+                    <!-- Tiempos -->
+                    <div class="times-section">
+                        <h3 class="analysis-subtitle">Tiempos de Compilación</h3>
+                        <div class="times-list">
+                            <div class="time-row">
+                                <span class="time-label">Total Compilación</span>
+                                <span class="time-value" id="time-total">0.00 ms</span>
+                            </div>
+                            <div class="time-row">
+                                <span class="time-label">Lexer (DFA + LLM)</span>
+                                <span class="time-value" id="time-lexer">0.00 ms</span>
+                            </div>
+                            <div class="time-row nested">
+                                <span class="time-label"><i class="fa-solid fa-bolt"></i> DFA</span>
+                                <span class="time-value" id="time-dfa">0.00 ms</span>
+                            </div>
+                            <div class="time-row nested">
+                                <span class="time-label"><i class="fa-solid fa-brain"></i> LLM (Ollama)</span>
+                                <span class="time-value" id="time-llm">0.00 ms</span>
+                            </div>
+                            <div class="time-row">
+                                <span class="time-label">Parser (Sintáctico LLM)</span>
+                                <span class="time-value" id="time-parser">0.00 ms</span>
+                            </div>
+                            <div class="time-row">
+                                <span class="time-label">Semántico (Semántica LLM)</span>
+                                <span class="time-value" id="time-semantic">0.00 ms</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- History Log -->
+                    <div class="history-section">
+                        <h3 class="analysis-subtitle">Historial de Compilaciones</h3>
+                        <ul class="history-list" id="history-list">
+                            <li class="empty-history">No hay ejecuciones recientes</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Ape12automatas &copy; 2026 - Universidad Distrital Francisco José de Caldas / Teoría de Lenguajes y Autómatas</p>
+        </footer>
+    </div>
+
+    <!-- Main Logic Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
